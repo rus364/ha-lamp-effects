@@ -17,6 +17,17 @@ bulb = {"supported_color_modes": ["color_temp", "xy"], "min_color_temp_kelvin": 
 
 
 class EffectsTest(unittest.TestCase):
+    def test_rate_limits(self):
+        floor = fx["minimum_interval"]
+        for direct in (False, True):
+            for recorded in (False, True):
+                args = {"direct": direct, "recorded": recorded}
+                expected = 0 if direct and not recorded else 2
+                self.assertEqual(floor("auto", **args), expected)
+                self.assertEqual(floor("unknown", **args), expected)
+                self.assertEqual(floor("quiet", **args), 5)
+                self.assertEqual(floor("effect", **args), 0)
+
     def test_capabilities(self):
         self.assertEqual(fx["options"]({}), [])
         self.assertEqual(fx["options"]({"supported_color_modes": ["onoff"]}), [])
@@ -242,8 +253,17 @@ class ZigbeeFramesTest(unittest.TestCase):
     def test_menu_translations_cover_every_mode(self):
         for locale in ("ru", "en"):
             path = lamp_dir / "translations" / f"{locale}.json"
-            steps = json.loads(path.read_text())["options"]["step"]
-            self.assertEqual(set(steps["init"]["menu_options"]), set(fx["DEFAULTS"]))
+            translations = json.loads(path.read_text())
+            steps = translations["options"]["step"]
+            items = set(fx["DEFAULTS"]) | {"traffic", "save", "discard"}
+            self.assertEqual(set(steps["init"]["menu_options"]), items)
+            self.assertEqual(set(steps["init"]["menu_option_descriptions"]), items)
+            self.assertEqual(
+                set(translations["selector"]["policy"]["options"]),
+                {"auto", "quiet", "effect"},
+            )
+            for key in items - {"save", "discard"}:
+                self.assertTrue(steps[key]["submit"].startswith("←"))
             for key in fx["DEFAULTS"]:
                 self.assertIn("{lamp}", steps[key]["description"])
                 self.assertIn("brightness", steps[key]["data"])

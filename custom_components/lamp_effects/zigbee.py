@@ -44,3 +44,31 @@ def encode_frame(payload, modes, color):
         else:
             return None
     return json.dumps(message)
+
+
+def mqtt_target(hass, lamp):
+    """Use the light's own discovery data. Never guess topics from IDs."""
+    from homeassistant.helpers import entity_registry as er
+
+    source = er.async_get(hass).async_get(lamp)
+    if not source or source.platform != "mqtt" or not source.device_id:
+        return None
+    try:
+        from homeassistant.components.mqtt import debug_info
+
+        info = debug_info.info_for_device(hass, source.device_id)
+        config = next(
+            (
+                item["discovery_data"]["payload"]
+                for item in info["entities"]
+                if item["entity_id"] == lamp
+            ),
+            None,
+        )
+        topic = command_topic(config)
+        if not topic:
+            return None
+        return topic, config.get("supported_color_modes") or ()
+    except (ImportError, AttributeError, KeyError, TypeError, ValueError):
+        # Discovery diagnostics are optional and can differ between HA releases.
+        return None

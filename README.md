@@ -29,7 +29,7 @@ Restart Home Assistant and reload the dashboard.
 
 1. Open **Settings → Devices & services → Helpers → Create helper**. Choose **Lamp Effects** and pick the first dimmable light.
 2. Open **Lamp Effects** under **Integrations**. Registered lights with adjustable white temperature or colour get their own selectors automatically, including lights added later. Standard light groups, disabled entities and configuration LEDs are skipped. You can add a brightness-only light manually.
-3. Edit a light's **Tile** card and add the **Effect** feature. Alternatively, use the new select entity directly. Existing dashboards stay as you arranged them.
+3. Open the original light's device page to find its effect selector. A light without a device still gets a selector. For dashboard access, edit the light's **Tile** card and add the **Effect** feature.
 
 A white-only light gets Candle, Fireplace and Sunrise. Colour loop and Party need a colour-capable light. An offline light cannot start an effect. Disable an unwanted integration entry to keep it out of discovery.
 
@@ -60,7 +60,7 @@ Use the actual selector ID and option shown in your instance. Russian-language s
 
 ## Tune each light
 
-Choose **Configure** on the light’s Lamp Effects entry, then pick one effect. Each effect has its own screen. Saving changes only that effect. Open **Fine tuning** for smoothing, the colour loop step interval or the white channel on dual-mode lights.
+Choose **Configure** on the light’s Lamp Effects entry, then pick an effect. Open **Fine tuning** for smoothing, the colour loop step interval or the white channel on dual-mode lights. Use **← Back to effects** to keep edits in a draft and adjust another effect. Choose **Save changes** to apply them together. **Discard all edits** or closing the dialog leaves saved settings intact.
 
 A 100% transition fills one update interval. Smoothing is available on lights that advertise transitions. If the light falls behind, increase the interval. Candle's 200 ms setting can send about five commands per second per light. Use longer intervals with several bulbs, slow bridges or rate-limited devices.
 
@@ -68,7 +68,17 @@ For Colour loop, adjust the cycle duration to change speed. The update interval 
 
 An off report or a manual Home Assistant light command stops the effect. Effects stay stopped after restart. When Adaptive Lighting manages the light, Lamp Effects requests manual control before starting and releases its own override on Normal. An existing manual setting is preserved.
 
-## Reducing history writes
+## Command rate and history
+
+Open **Configure → Command rate** to check the command path and which related entities can write to history. Each light has its own setting.
+
+| Setting | Timing during an effect |
+| --- | --- |
+| Automatic (default) | At most one step every 2 seconds on the HA service path, or if Recorder includes the light, a known parent light group or a device sensor ending in `_linkquality`. Compatible direct commands otherwise use the effect interval. |
+| Economy | At most one step every 5 seconds on either path. |
+| Effect timing | Use the requested interval. Fast flicker can generate many writes. |
+
+The limit applies to repeated targets. Manual control stays immediate. Longer intervals soften flicker and slow down Party. Colour loop and Sunrise track elapsed time. Lights that support transitions can fade between targets. A lamp's own built-in effects, if available, may need only a start and stop command. Lamp Effects generates custom patterns and cannot run arbitrary effects inside a bulb.
 
 The first frame uses Home Assistant’s light service. On a compatible Zigbee2MQTT JSON light, subsequent frames use the command topic from MQTT discovery. This avoids a service call and repeated manual-control events for every change. Other lights and unsupported conversions use the light service as usual. Identical consecutive targets are skipped.
 
@@ -89,7 +99,7 @@ recorder:
       - light.example
 ```
 
-The original light keeps working. New history for it will appear under the power sensor, with the selected effect recorded separately by the selector. Review groups and link quality individually. The integration never changes your Recorder settings.
+The original light keeps working. New history for it will appear under the power sensor, with the selected effect recorded separately by the selector. Review groups and link quality individually. The integration checks these at effect start and leaves your Recorder settings untouched. Bridges may send additional reports, and service events and other integrations can still add history.
 
 The integration runs locally. No external account, token or cloud service is needed by Lamp Effects. The light's own integration still determines how commands reach the device.
 

@@ -11,6 +11,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
+from homeassistant.helpers.recorder import DATA_INSTANCE
 from homeassistant.helpers.start import async_at_started
 
 from .effects import COLOR
@@ -18,6 +19,34 @@ from .effects import COLOR
 DOMAIN = "lamp_effects"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = (Platform.SELECT,)
+
+
+def recorded_entities(hass, lamp):
+    """Find recorded sources of frame updates, including nested light groups."""
+    recorder = hass.data.get(DATA_INSTANCE)
+    if recorder is None:
+        return []
+    related = {lamp}
+    groups = {
+        state.entity_id: members
+        for state in hass.states.async_all("light")
+        if isinstance(members := state.attributes.get("entity_id"), (list, tuple))
+    }
+    while parents := {
+        group for group, members in groups.items()
+        if group not in related and not related.isdisjoint(members)
+    }:
+        related.update(parents)
+    registry = er.async_get(hass)
+    source = registry.async_get(lamp)
+    if source and source.device_id:
+        related.update(
+            item.entity_id
+            for item in er.async_entries_for_device(registry, source.device_id)
+            if not item.disabled and item.entity_id.endswith("_linkquality")
+        )
+    include = recorder.entity_filter
+    return sorted(item for item in related if include is None or include(item))
 
 
 def lamp_attributes(source, state):
@@ -101,7 +130,7 @@ async def async_setup_entry(hass, entry):
     async def changed(event):
         if event.data["action"] == "remove":
             await hass.config_entries.async_remove(entry.entry_id)
-        elif event.data.get("old_entity_id"):
+        elif event.data.get("old_entity_id") or "device_id" in event.data["changes"]:
             await hass.config_entries.async_reload(entry.entry_id)
 
     entry.async_on_unload(

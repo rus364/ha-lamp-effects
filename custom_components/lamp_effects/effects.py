@@ -58,6 +58,15 @@ DEFAULTS = {
 }
 
 
+def minimum_interval(policy, *, direct, recorded):
+    """Limit repeated targets without slowing down manual control."""
+    if policy == "quiet":
+        return 5
+    if policy == "effect" or (direct and not recorded):
+        return 0
+    return 2
+
+
 def options(attrs):
     modes = set(attrs.get("supported_color_modes") or ())
     if not modes.intersection(COLOR | {"brightness", "color_temp", "white"}):

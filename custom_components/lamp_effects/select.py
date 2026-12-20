@@ -10,20 +10,34 @@ from homeassistant.core import Context, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import target
+from homeassistant.helpers.device import async_entity_id_to_device
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.state import async_reproduce_state
 from homeassistant.util import color
 
-from . import lamp_attributes
-from .effects import ENGLISH, NORMAL, frames, options, settings, white
-from .zigbee import command_topic, encode_frame
+from . import lamp_attributes, recorded_entities
+from .effects import (
+    DAWN,
+    ENGLISH,
+    NORMAL,
+    PARTY,
+    RAINBOW,
+    frames,
+    minimum_interval,
+    options,
+    settings,
+    white,
+)
+from .zigbee import encode_frame, mqtt_target
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
     lamp = er.async_validate_entity_id(er.async_get(hass), entry.data["source"])
-    async_add_entities([LampEffect(entry, lamp, hass.config.language)])
+    entity = LampEffect(entry, lamp, hass.config.language)
+    entity.device_entry = async_entity_id_to_device(hass, lamp)
+    async_add_entities([entity])
 
 
 class LampEffect(SelectEntity):
@@ -199,48 +213,21 @@ class LampEffect(SelectEntity):
             context=context,
         )
 
-    def _frame_publisher(self):
-        """Use the light's own discovery data. Never guess topics from IDs."""
-        source = er.async_get(self.hass).async_get(self._lamp)
-        if not source or source.platform != "mqtt" or not source.device_id:
-            return None
-        try:
-            from homeassistant.components import mqtt
-            from homeassistant.components.mqtt import debug_info
-
-            info = debug_info.info_for_device(self.hass, source.device_id)
-            config = next(
-                (
-                    item["discovery_data"]["payload"]
-                    for item in info["entities"]
-                    if item["entity_id"] == self._lamp
-                ),
-                None,
-            )
-            topic = command_topic(config)
-            if not topic:
-                return None
-            modes = config.get("supported_color_modes") or ()
-        except (ImportError, AttributeError, KeyError, TypeError, ValueError):
-            # Discovery diagnostics are optional and can differ between HA releases.
-            _LOGGER.debug("No MQTT discovery data for %s", self._lamp, exc_info=True)
-            return None
-
-        async def publish(payload):
-            message = encode_frame(payload, modes, color)
-            if message is None:
-                await self._turn_on(payload)
-            else:
-                await mqtt.async_publish(self.hass, topic, message)
-
-        return publish
-
     async def _run(self, option, attrs):
         transition = attrs.get("supported_features", 0) & LightEntityFeature.TRANSITION
         try:
             await self._set_manual(True)
             params = None
-            publish = self._frame_publisher() or self._turn_on
+            destination = mqtt_target(self.hass, self._lamp)
+            if destination:
+                from homeassistant.components import mqtt
+
+                topic, modes = destination
+                if option in (PARTY, RAINBOW) and "xy" not in modes:
+                    destination = None
+                elif option == DAWN and "color_temp" not in modes:
+                    destination = None
+            recorded = bool(recorded_entities(self.hass, self._lamp))
             i = 0
             while True:
                 current = settings(option, self._entry.options)
@@ -258,18 +245,32 @@ class LampEffect(SelectEntity):
                 tick = asyncio.get_running_loop().time()
                 if i and not self.hass.states.is_state(self._lamp, "on"):
                     break
-                if transition and delay:
-                    payload["transition"] = round(
-                        delay * params.get("smooth", 100) / 100, 1
+                if delay:
+                    floor = minimum_interval(
+                        self._entry.options.get("traffic", {}).get("policy", "auto"),
+                        direct=bool(destination),
+                        recorded=recorded,
                     )
-                # Route initial power/colour through HA. Subsequent frames
-                # should neither request power nor trigger manual control again.
-                target_values = {k: v for k, v in payload.items() if k != "transition"}
-                if previous is None:
-                    await self._turn_on(payload)
-                elif any(previous.get(k) != v for k, v in target_values.items()):
-                    await publish(payload)
-                previous = target_values
+                    delay = max(delay, floor)
+                if previous is None or any(
+                    previous.get(k) != v for k, v in payload.items()
+                ):
+                    command = dict(payload)
+                    if transition and delay:
+                        command["transition"] = round(
+                            delay * params.get("smooth", 100) / 100, 1
+                        )
+                    # Route initial power and unsupported conversions through HA.
+                    message = None
+                    if previous is not None and destination:
+                        message = encode_frame(command, modes, color)
+                        if message is None:
+                            destination = None
+                    if message is None:
+                        await self._turn_on(command)
+                    else:
+                        await mqtt.async_publish(self.hass, topic, message)
+                    previous = payload
                 if not i and not self.hass.states.is_state(self._lamp, "on"):
                     # Wait for the first Zigbee report without repeatedly turning on.
                     for _ in range(30):

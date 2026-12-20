@@ -22,13 +22,26 @@
     "step": {
       "init": {
         "title": "Light effects",
-        "description": "**{lamp}**\n\nChoose an effect to tune. Saving updates a running effect immediately.",
+        "description": "**{lamp}**\n\nTune one or more effects, then return here and choose Save changes. Closing the dialog discards your draft.",
         "menu_options": {
           "candle": "Candle",
           "fire": "Fireplace",
           "dawn": "Sunrise",
           "rainbow": "Colour loop",
-          "party": "Party"
+          "party": "Party",
+          "traffic": "Command rate",
+          "save": "Save changes",
+          "discard": "Discard all edits"
+        },
+        "menu_option_descriptions": {
+          "candle": "Brightness and flicker depth",
+          "fire": "A gentle flicker with deeper dips",
+          "dawn": "Duration and final brightness",
+          "rainbow": "Cycle time and saturation",
+          "party": "Rhythm of contrasting colours",
+          "traffic": "Rate limits and recorded changes",
+          "save": "Apply all edits to this light",
+          "discard": "Return to the saved values"
         }
       },
       "candle": {
@@ -43,7 +56,7 @@
         },
         "data_description": {
           "depth": "At 0% the light stays steady. Higher values give deeper dips.",
-          "interval": "200 ms sends up to five commands per second. Increase if the lamp lags."
+          "interval": "Requested timing. At 200 ms the light can receive five commands per second if the command rate allows it."
         },
         "sections": {
           "advanced": {
@@ -58,7 +71,8 @@
               "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
           }
-        }
+        },
+        "submit": "← Back to effects"
       },
       "fire": {
         "title": "Fireplace",
@@ -72,7 +86,7 @@
         },
         "data_description": {
           "depth": "At 0% the light stays steady. Higher values give deeper dips.",
-          "interval": "200 ms sends up to five commands per second. Increase if the lamp lags."
+          "interval": "Requested timing. At 200 ms the light can receive five commands per second if the command rate allows it."
         },
         "sections": {
           "advanced": {
@@ -87,7 +101,8 @@
               "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
           }
-        }
+        },
+        "submit": "← Back to effects"
       },
       "dawn": {
         "title": "Sunrise",
@@ -97,7 +112,8 @@
           "brightness": "Final brightness",
           "start_kelvin": "Starting white",
           "end_kelvin": "Final white"
-        }
+        },
+        "submit": "← Back to effects"
       },
       "rainbow": {
         "title": "Colour loop",
@@ -123,7 +139,8 @@
               "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
           }
-        }
+        },
+        "submit": "← Back to effects"
       },
       "party": {
         "title": "Party",
@@ -147,7 +164,28 @@
               "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
           }
-        }
+        },
+        "submit": "← Back to effects"
+      },
+      "traffic": {
+        "title": "Command rate",
+        "description": "**{lamp}** · {route}\n\n**In history**  {history}\n\nAuto limits steps to one every 2 s when using the HA light service or when brightness, group or link quality changes can reach Recorder. Lights with transition support fade between steps.",
+        "data": {
+          "policy": "How often to send commands"
+        },
+        "submit": "← Back to effects"
+      }
+    },
+    "abort": {
+      "source_missing": "The light was removed."
+    }
+  },
+  "selector": {
+    "policy": {
+      "options": {
+        "auto": "Automatic",
+        "quiet": "Economy · at most once every 5 s",
+        "effect": "Effect timing · up to 5 commands per second"
       }
     }
   }

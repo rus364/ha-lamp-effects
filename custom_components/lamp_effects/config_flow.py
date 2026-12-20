@@ -8,8 +8,9 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from . import DOMAIN, discoverable, lamp_attributes
+from . import DOMAIN, discoverable, lamp_attributes, recorded_entities
 from .effects import COLOR, DEFAULTS, options
+from .zigbee import mqtt_target
 
 
 class LampFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -77,6 +78,10 @@ def slider(low, high, step, unit):
 
 
 class LampOptions(config_entries.OptionsFlow):
+    def __init__(self):
+        super().__init__()
+        self._draft = {}
+
     def _attributes(self):
         registry = er.async_get(self.hass)
         source = registry.async_get(self.config_entry.data["source"])
@@ -84,14 +89,72 @@ class LampOptions(config_entries.OptionsFlow):
         return lamp_attributes(source, state)
 
     async def async_step_init(self, user_input=None):
+        return self._menu()
+
+    def _menu(self):
         modes = set(self._attributes().get("supported_color_modes") or ())
         choices = ["candle", "fire", "dawn"]
         if modes & COLOR:
             choices.extend(["rainbow", "party"])
+        choices.append("traffic")
+        if self._draft:
+            choices = ["save", *choices, "discard"]
         return self.async_show_menu(
             step_id="init",
             menu_options=choices,
             description_placeholders={"lamp": self.config_entry.title},
+        )
+
+    async def async_step_save(self, user_input=None):
+        updated = dict(self.config_entry.options)
+        for key, changes in self._draft.items():
+            updated[key] = {**updated.get(key, {}), **changes}
+        return self.async_create_entry(title="", data=updated)
+
+    async def async_step_discard(self, user_input=None):
+        self._draft.clear()
+        return self._menu()
+
+    def _values(self, key):
+        return {**self.config_entry.options.get(key, {}), **self._draft.get(key, {})}
+
+    def _back(self, key, values, defaults):
+        original = {**defaults, **self.config_entry.options.get(key, {})}
+        changes = {k: v for k, v in values.items() if original.get(k) != v}
+        if changes:
+            self._draft[key] = changes
+        else:
+            self._draft.pop(key, None)
+        return self._menu()
+
+    async def async_step_traffic(self, user_input=None):
+        if user_input is not None:
+            return self._back("traffic", user_input, {"policy": "auto"})
+        source = er.async_get(self.hass).async_get(self.config_entry.data["source"])
+        if not source:
+            return self.async_abort(reason="source_missing")
+        lamp = source.entity_id
+        route = "Zigbee2MQTT" if mqtt_target(self.hass, lamp) else "light.turn_on"
+        policy = self._values("traffic").get("policy", "auto")
+        return self.async_show_form(
+            step_id="traffic",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("policy", default=policy): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            mode=selector.SelectSelectorMode.LIST,
+                            options=["auto", "quiet", "effect"],
+                            translation_key="policy",
+                        )
+                    )
+                }
+            ),
+            description_placeholders={
+                "lamp": self.config_entry.title,
+                "route": route,
+                "history": ", ".join(recorded_entities(self.hass, lamp)) or "—",
+            },
+            last_step=False,
         )
 
     async def async_step_candle(self, user_input=None):
@@ -111,15 +174,16 @@ class LampOptions(config_entries.OptionsFlow):
 
     def _effect(self, key, user_input):
         entry = self.config_entry
-        saved = entry.options.get(key, {})
+        saved = self._values(key)
         if user_input is not None:
             values = dict(user_input)
             advanced = values.pop("advanced", {})
             if "white_only" in advanced:
                 values["use_rgb"] = not advanced["white_only"]
             values.update({k: v for k, v in advanced.items() if k != "white_only"})
-            updated = {**entry.options, key: {**saved, **values}}
-            return self.async_create_entry(title="", data=updated)
+            if "color" in values:
+                values["color"] = list(values["color"])
+            return self._back(key, values, DEFAULTS[key])
 
         attrs = self._attributes()
         modes = set(attrs.get("supported_color_modes") or ())
@@ -176,4 +240,5 @@ class LampOptions(config_entries.OptionsFlow):
             step_id=key,
             data_schema=vol.Schema(fields),
             description_placeholders={"lamp": entry.title},
+            last_step=False,
         )
