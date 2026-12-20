@@ -7,9 +7,9 @@ Give each light its own effect menu in Home Assistant. Pick a steady amber glow 
 | Effect | Behaviour |
 | --- | --- |
 | Candle | Starts at the selected brightness and varies it around that level. The hue stays fixed. |
-| Fireplace | Slower, deeper flicker with its own colour and brightness settings. |
+| Fireplace | Slow golden-amber flicker with its own colour and brightness settings. |
 | Sunrise | Ramps brightness and white temperature over 15 minutes by default. Leaves the final light on. |
-| Colour loop | Moves smoothly around the colour wheel. |
+| Colour loop | Starts near the current hue and travels around the colour wheel in five minutes by default. |
 | Party | Picks a noticeably different hue every 1.2 seconds by default. Keeps brightness steady. |
 | Normal | Stops the effect and restores the previous light. If the effect started with the light off, Normal selects steady white. |
 
@@ -61,6 +61,8 @@ Use the actual selector ID and option shown in your instance. Russian-language s
 ## Tune each light
 
 Use **Configure** on the light's Lamp Effects entry. A 100% transition fills one update interval. Smoothing is available on lights that advertise transitions. If the light falls behind, increase the interval. Candle's 200 ms setting can send about five commands per second per light. Use longer intervals with several bulbs, slow bridges or rate-limited devices.
+
+For Colour loop, adjust the cycle duration to change speed. The update interval controls the size of each step. At the default 110% smoothing, a one-second interval requests a 1.1-second transition so consecutive transitions overlap slightly. Try a shorter interval on lights that change colour in visible steps.
 
 An off report or a manual Home Assistant light command stops the effect. Effects stay stopped after restart. When Adaptive Lighting manages the light, Lamp Effects requests manual control before starting and releases its own override on Normal. An existing manual setting is preserved.
 

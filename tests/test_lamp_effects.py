@@ -2,7 +2,8 @@
 
 import runpy
 import unittest
-from itertools import islice
+from itertools import islice, pairwise
+from math import dist
 from pathlib import Path
 from random import Random
 
@@ -122,12 +123,66 @@ class EffectsTest(unittest.TestCase):
         )
         self.assertTrue(1 < frames[1][0]["brightness"] < 255)
 
-    def test_rainbow(self):
-        times = iter([0, 0, 60, 120])
-        frames = fx["frames"]("Переливание", bulb, clock=lambda: next(times))
+    def test_fire_colour(self):
+        fire = fx["frames"]("Камин", bulb)
+        self.assertEqual(next(fire)[0]["rgb_color"], [255, 149, 40])
+        other = {"fire": {"color": [244, 135, 66]}}
         self.assertEqual(
-            [next(frames)[0]["hs_color"][0] for _ in range(3)], [0, 180, 0]
+            next(fx["frames"]("Камин", bulb, config=other))[0]["rgb_color"],
+            [244, 135, 66],
         )
+
+    def test_rainbow_hue_wrap_and_speed(self):
+        times = iter([0, 0, 1, 150, 300])
+        attrs = {"supported_color_modes": ["hs"], "hs_color": (359, 75)}
+        frames = fx["frames"]("Переливание", attrs, clock=lambda: next(times))
+        for i, hue in enumerate([359, 0.2, 179, 359]):
+            data, delay = next(frames)
+            self.assertAlmostEqual(data["hs_color"][0], hue)
+            self.assertEqual(delay, 1)
+            self.assertEqual("brightness" in data, i == 0)
+
+    def test_rainbow_xy_continuity(self):
+        # HA's XY coordinates for the primary and secondary hues at 85%.
+        points = [
+            (0.678, 0.301),
+            (0.44, 0.511),
+            (0.182, 0.721),
+            (0.156, 0.342),
+            (0.144, 0.054),
+            (0.384, 0.159),
+        ]
+
+        def convert(hue, saturation):
+            self.assertEqual(saturation, 85)
+            return points[hue // 60]
+
+        times = iter([0, *range(301)])
+        attrs = dict(bulb, xy_color=points[2])
+        frames = fx["frames"](
+            "Переливание", attrs, clock=lambda: next(times), hs_to_xy=convert
+        )
+        data = [next(frames)[0] for _ in range(301)]
+        self.assertEqual(data[0], {"brightness": 120, "xy_color": points[2]})
+        self.assertTrue(all(set(row) == {"xy_color"} for row in data[1:]))
+        uv = [fx["_uv"](row["xy_color"]) for row in data]
+        self.assertEqual(uv[0], uv[-1])
+        steps = [dist(a, b) for a, b in pairwise(uv)]
+        self.assertGreater(min(steps), 0)
+        self.assertLess(max(steps), 0.006)
+        self.assertEqual(len(set(uv)), 300)
+        for point in points:
+            self.assertLess(min(dist(fx["_uv"](point), p) for p in uv), 0.003)
+
+    def test_rainbow_settings(self):
+        config = {"rainbow": {"seconds": 120, "interval": 500, "saturation": 68}}
+        times = iter([0, 0, 60, 120])
+        frames = fx["frames"](
+            "Переливание", bulb, clock=lambda: next(times), config=config
+        )
+        for hue in [0, 180, 0]:
+            data, delay = next(frames)
+            self.assertEqual((data["hs_color"], delay), ((hue, 68), 0.5))
 
 
 if __name__ == "__main__":

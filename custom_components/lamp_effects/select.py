@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import target
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.state import async_reproduce_state
+from homeassistant.util.color import color_hs_to_xy
 
 from . import lamp_attributes
 from .effects import ENGLISH, NORMAL, frames, options, settings, white
@@ -207,7 +208,13 @@ class LampEffect(SelectEntity):
                 current = settings(option, self._entry.options)
                 if current != params:
                     params = current
-                    stream = frames(option, attrs, config=self._entry.options)
+                    state = self.hass.states.get(self._lamp)
+                    stream = frames(
+                        option,
+                        state.attributes if state else attrs,
+                        config=self._entry.options,
+                        hs_to_xy=color_hs_to_xy,
+                    )
                 payload, delay = next(stream)
                 tick = asyncio.get_running_loop().time()
                 if i and not self.hass.states.is_state(self._lamp, "on"):

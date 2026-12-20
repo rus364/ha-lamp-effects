@@ -70,7 +70,14 @@
             "data": {
               "brightness": "Brightness",
               "seconds": "Cycle duration",
-              "saturation": "Saturation"
+              "saturation": "Saturation",
+              "interval": "Update interval",
+              "smooth": "Transition smoothing"
+            },
+            "data_description": {
+              "seconds": "A longer cycle changes colours more slowly.",
+              "interval": "Shorten this if the light changes in steps. Fast cycles limit the interval automatically.",
+              "smooth": "At 110% the next transition begins just before the previous one ends."
             }
           },
           "party": {
