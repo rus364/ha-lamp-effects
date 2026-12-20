@@ -17,6 +17,12 @@ bulb = {"supported_color_modes": ["color_temp", "xy"], "min_color_temp_kelvin": 
 
 
 class EffectsTest(unittest.TestCase):
+    def test_setup_from_integrations_dashboard(self):
+        manifest = json.loads((lamp_dir / "manifest.json").read_text())
+        # Home Assistant filters helper entries out of the Integrations tab.
+        self.assertEqual(manifest["integration_type"], "service")
+        self.assertIs(manifest["config_flow"], True)
+
     def test_rate_limits(self):
         floor = fx["minimum_interval"]
         for direct in (False, True):

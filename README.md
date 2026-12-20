@@ -27,7 +27,9 @@ Restart Home Assistant and reload the dashboard.
 
 ## Set up
 
-1. Open **Settings → Devices & services → Helpers → Create helper**. Choose **Lamp Effects** and pick the first dimmable light.
+Upgrading from 1.4.0 or earlier? Restart Home Assistant and reload the page. Your existing lights and settings move from **Helpers** to **Integrations** automatically. Skip the first step.
+
+1. Open **Settings → Devices & services → Integrations → Add integration**. Choose **Lamp Effects** and pick the first dimmable light.
 2. Open **Lamp Effects** under **Integrations**. Registered lights with adjustable white temperature or colour get their own selectors automatically, including lights added later. Standard light groups, disabled entities and configuration LEDs are skipped. You can add a brightness-only light manually.
 3. Open the original light's device page to find its effect selector. A light without a device still gets a selector. For dashboard access, edit the light's **Tile** card and add the **Effect** feature.
 
