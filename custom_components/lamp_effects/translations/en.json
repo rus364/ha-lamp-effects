@@ -1,0 +1,93 @@
+{
+  "title": "Lamp effects",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lamp effects",
+        "description": "Choose the first light. Other lights with adjustable colour or white temperature are added automatically. You can add brightness-only lights manually.",
+        "data": {
+          "lamp": "Light"
+        }
+      }
+    },
+    "error": {
+      "unsupported": "Choose a registered dimmable light."
+    },
+    "abort": {
+      "already_configured": "Effects are already configured for this light.",
+      "unsupported": "Choose a registered dimmable light."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Lamp effects",
+        "description": "Settings apply to this light only when saved.",
+        "sections": {
+          "candle": {
+            "name": "Candle",
+            "data": {
+              "brightness": "Brightness",
+              "color": "Flame colour",
+              "kelvin": "White temperature",
+              "use_rgb": "Use colour instead of white",
+              "depth": "Flicker depth",
+              "interval": "Update interval",
+              "smooth": "Transition smoothing"
+            },
+            "data_description": {
+              "interval": "Lower values are faster. Increase if the light lags.",
+              "smooth": "100% fills the interval. Higher values smooth the movement."
+            }
+          },
+          "fire": {
+            "name": "Fireplace",
+            "data": {
+              "brightness": "Brightness",
+              "color": "Flame colour",
+              "kelvin": "White temperature",
+              "use_rgb": "Use colour instead of white",
+              "depth": "Flicker depth",
+              "interval": "Update interval",
+              "smooth": "Transition smoothing"
+            },
+            "data_description": {
+              "interval": "Lower values are faster. Increase if the light lags.",
+              "smooth": "100% fills the interval. Higher values smooth the movement."
+            }
+          },
+          "dawn": {
+            "name": "Sunrise",
+            "data": {
+              "brightness": "Brightness",
+              "minutes": "Sunrise duration",
+              "start_kelvin": "Starting temperature",
+              "end_kelvin": "Final temperature"
+            }
+          },
+          "rainbow": {
+            "name": "Colour loop",
+            "data": {
+              "brightness": "Brightness",
+              "seconds": "Cycle duration",
+              "saturation": "Saturation"
+            }
+          },
+          "party": {
+            "name": "Party",
+            "data": {
+              "brightness": "Brightness",
+              "saturation": "Saturation",
+              "interval": "Update interval",
+              "smooth": "Transition smoothing"
+            },
+            "data_description": {
+              "interval": "Time between new colours.",
+              "smooth": "100% fills the interval. Higher values smooth the movement."
+            }
+          }
+        }
+      }
+    }
+  }
+}
