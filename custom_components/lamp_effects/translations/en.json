@@ -109,8 +109,7 @@
         },
         "data_description": {
           "seconds": "300 seconds is a five-minute cycle.",
-          "saturation": "Lower values give pastel colours.",
-          "interval": "Smaller steps give smoother colours. Cycle time stays the same."
+          "saturation": "Lower values give pastel colours."
         },
         "sections": {
           "advanced": {

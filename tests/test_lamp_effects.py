@@ -247,6 +247,10 @@ class ZigbeeFramesTest(unittest.TestCase):
             for key in fx["DEFAULTS"]:
                 self.assertIn("{lamp}", steps[key]["description"])
                 self.assertIn("brightness", steps[key]["data"])
+                for form in [steps[key], *steps[key].get("sections", {}).values()]:
+                    self.assertLessEqual(
+                        set(form.get("data_description", {})), set(form["data"])
+                    )
 
 
 if __name__ == "__main__":
