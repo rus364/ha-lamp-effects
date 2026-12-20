@@ -12,10 +12,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import target
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.state import async_reproduce_state
-from homeassistant.util.color import color_hs_to_xy
+from homeassistant.util import color
 
 from . import lamp_attributes
 from .effects import ENGLISH, NORMAL, frames, options, settings, white
+from .zigbee import command_topic, encode_frame
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -198,11 +199,48 @@ class LampEffect(SelectEntity):
             context=context,
         )
 
+    def _frame_publisher(self):
+        """Use the light's own discovery data. Never guess topics from IDs."""
+        source = er.async_get(self.hass).async_get(self._lamp)
+        if not source or source.platform != "mqtt" or not source.device_id:
+            return None
+        try:
+            from homeassistant.components import mqtt
+            from homeassistant.components.mqtt import debug_info
+
+            info = debug_info.info_for_device(self.hass, source.device_id)
+            config = next(
+                (
+                    item["discovery_data"]["payload"]
+                    for item in info["entities"]
+                    if item["entity_id"] == self._lamp
+                ),
+                None,
+            )
+            topic = command_topic(config)
+            if not topic:
+                return None
+            modes = config.get("supported_color_modes") or ()
+        except (ImportError, AttributeError, KeyError, TypeError, ValueError):
+            # Discovery diagnostics are optional and can differ between HA releases.
+            _LOGGER.debug("No MQTT discovery data for %s", self._lamp, exc_info=True)
+            return None
+
+        async def publish(payload):
+            message = encode_frame(payload, modes, color)
+            if message is None:
+                await self._turn_on(payload)
+            else:
+                await mqtt.async_publish(self.hass, topic, message)
+
+        return publish
+
     async def _run(self, option, attrs):
         transition = attrs.get("supported_features", 0) & LightEntityFeature.TRANSITION
         try:
             await self._set_manual(True)
             params = None
+            publish = self._frame_publisher() or self._turn_on
             i = 0
             while True:
                 current = settings(option, self._entry.options)
@@ -213,8 +251,9 @@ class LampEffect(SelectEntity):
                         option,
                         state.attributes if state else attrs,
                         config=self._entry.options,
-                        hs_to_xy=color_hs_to_xy,
+                        hs_to_xy=color.color_hs_to_xy,
                     )
+                    previous = None
                 payload, delay = next(stream)
                 tick = asyncio.get_running_loop().time()
                 if i and not self.hass.states.is_state(self._lamp, "on"):
@@ -223,7 +262,14 @@ class LampEffect(SelectEntity):
                     payload["transition"] = round(
                         delay * params.get("smooth", 100) / 100, 1
                     )
-                await self._turn_on(payload)
+                # Route initial power/colour through HA. Subsequent frames
+                # should neither request power nor trigger manual control again.
+                target_values = {k: v for k, v in payload.items() if k != "transition"}
+                if previous is None:
+                    await self._turn_on(payload)
+                elif any(previous.get(k) != v for k, v in target_values.items()):
+                    await publish(payload)
+                previous = target_values
                 if not i and not self.hass.states.is_state(self._lamp, "on"):
                     # Wait for the first Zigbee report without repeatedly turning on.
                     for _ in range(30):

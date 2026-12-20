@@ -1,13 +1,18 @@
 """Standalone checks for the command stream. No Home Assistant required."""
 
+import json
 import runpy
 import unittest
 from itertools import islice, pairwise
 from math import dist
 from pathlib import Path
 from random import Random
+from types import SimpleNamespace
+from typing import ClassVar
 
-fx = runpy.run_path(str(Path(__file__).parents[1] / "custom_components/lamp_effects/effects.py"))
+lamp_dir = Path(__file__).parents[1] / "custom_components/lamp_effects"
+fx = runpy.run_path(str(lamp_dir / "effects.py"))
+zigbee = runpy.run_path(str(lamp_dir / "zigbee.py"))
 bulb = {"supported_color_modes": ["color_temp", "xy"], "min_color_temp_kelvin": 2000}
 
 
@@ -183,6 +188,65 @@ class EffectsTest(unittest.TestCase):
         for hue in [0, 180, 0]:
             data, delay = next(frames)
             self.assertEqual((data["hs_color"], delay), ((hue, 68), 0.5))
+
+
+class ZigbeeFramesTest(unittest.TestCase):
+    config: ClassVar = {
+        "origin": {"name": "Zigbee2MQTT"},
+        "schema": "json",
+        "brightness": True,
+        "brightness_scale": 254,
+        "state_topic": "bridge/room/lamp",
+        "command_topic": "bridge/room/lamp/set",
+    }
+
+    def test_discovery_requires_matching_standard_topics(self):
+        topic = zigbee["command_topic"]
+        self.assertEqual(topic(self.config), self.config["command_topic"])
+        for change in [
+            {"command_topic": "bridge/another/set"},
+            {"state_topic": "+", "command_topic": "+/set"},
+            {"origin": None},
+            {"origin": {"name": "Another bridge"}},
+            {"schema": "default"},
+            {"optimistic": True},
+            {"qos": 1},
+            {"retain": True},
+            {"color_temp_kelvin": True},
+            {"brightness_scale": 255},
+        ]:
+            self.assertIsNone(topic({**self.config, **change}))
+
+    def test_no_power_or_repeated_level_in_colour_frames(self):
+        encode = zigbee["encode_frame"]
+        modes = ["xy", "color_temp"]
+        color = SimpleNamespace(
+            brightness_to_value=lambda bounds, x: x * bounds[1] / 255,
+            color_hs_to_xy=lambda h, s: (0.2, 0.3),
+            color_temperature_kelvin_to_mired=lambda k: int(1000000 / k),
+        )
+        for data, expected in [
+            (
+                {"brightness": 255, "transition": 0.2},
+                {"brightness": 254, "transition": 0.2},
+            ),
+            ({"brightness": 1}, {"brightness": 1}),
+            ({"xy_color": (0.5, 0.4)}, {"color": {"x": 0.5, "y": 0.4}}),
+            ({"hs_color": (60, 80)}, {"color": {"x": 0.2, "y": 0.3}}),
+            ({"color_temp_kelvin": 2500}, {"color_temp": 400}),
+        ]:
+            self.assertEqual(json.loads(encode(data, modes, color)), expected)
+        self.assertIsNone(encode({"rgb_color": [1, 2, 3]}, modes, color))
+        self.assertIsNone(encode({"xy_color": (0.1, 0.2)}, ["hs"], color))
+
+    def test_menu_translations_cover_every_mode(self):
+        for locale in ("ru", "en"):
+            path = lamp_dir / "translations" / f"{locale}.json"
+            steps = json.loads(path.read_text())["options"]["step"]
+            self.assertEqual(set(steps["init"]["menu_options"]), set(fx["DEFAULTS"]))
+            for key in fx["DEFAULTS"]:
+                self.assertIn("{lamp}", steps[key]["description"])
+                self.assertIn("brightness", steps[key]["data"])
 
 
 if __name__ == "__main__":

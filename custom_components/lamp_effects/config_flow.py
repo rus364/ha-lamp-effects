@@ -71,54 +71,109 @@ def slider(low, high, step, unit):
             max=high,
             step=step,
             unit_of_measurement=unit,
+            mode=selector.NumberSelectorMode.SLIDER,
         )
     )
 
 
 class LampOptions(config_entries.OptionsFlow):
+    def _attributes(self):
+        registry = er.async_get(self.hass)
+        source = registry.async_get(self.config_entry.data["source"])
+        state = self.hass.states.get(source.entity_id) if source else None
+        return lamp_attributes(source, state)
+
     async def async_step_init(self, user_input=None):
+        modes = set(self._attributes().get("supported_color_modes") or ())
+        choices = ["candle", "fire", "dawn"]
+        if modes & COLOR:
+            choices.extend(["rainbow", "party"])
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=choices,
+            description_placeholders={"lamp": self.config_entry.title},
+        )
+
+    async def async_step_candle(self, user_input=None):
+        return self._effect("candle", user_input)
+
+    async def async_step_fire(self, user_input=None):
+        return self._effect("fire", user_input)
+
+    async def async_step_dawn(self, user_input=None):
+        return self._effect("dawn", user_input)
+
+    async def async_step_rainbow(self, user_input=None):
+        return self._effect("rainbow", user_input)
+
+    async def async_step_party(self, user_input=None):
+        return self._effect("party", user_input)
+
+    def _effect(self, key, user_input):
         entry = self.config_entry
+        saved = entry.options.get(key, {})
         if user_input is not None:
-            updated = {
-                key: {**entry.options.get(key, {}), **user_input.get(key, {})}
-                for key in DEFAULTS
-            }
+            values = dict(user_input)
+            advanced = values.pop("advanced", {})
+            if "white_only" in advanced:
+                values["use_rgb"] = not advanced["white_only"]
+            values.update({k: v for k, v in advanced.items() if k != "white_only"})
+            updated = {**entry.options, key: {**saved, **values}}
             return self.async_create_entry(title="", data=updated)
 
-        source = er.async_get(self.hass).async_get(entry.data["source"])
-        state = self.hass.states.get(source.entity_id) if source else None
-        attrs = lamp_attributes(source, state)
+        attrs = self._attributes()
         modes = set(attrs.get("supported_color_modes") or ())
         rgb = bool(modes & COLOR)
         temperature = "color_temp" in modes
-        controls = {
-            "brightness": slider(1, 100, 1, "%"),
-            "depth": slider(0, 90, 1, "%"),
-            "interval": slider(200, 2000, 100, "ms"),
-            "minutes": slider(1, 90, 1, "min"),
-            "seconds": slider(15, 600, 5, "s"),
-            "saturation": slider(1, 100, 1, "%"),
-        }
-        if attrs.get("supported_features", 0) & LightEntityFeature.TRANSITION:
-            controls["smooth"] = slider(0, 150, 5, "%")
-        if rgb:
-            controls["color"] = selector.ColorRGBSelector()
-        if rgb and temperature:
-            controls["use_rgb"] = selector.BooleanSelector()
-        if temperature or rgb:
-            for name in ("start_kelvin", "end_kelvin", "kelvin"):
-                controls[name] = slider(1000, 10000, 50, "K")
-        sections = {}
-        for key, defaults in DEFAULTS.items():
-            if key in ("rainbow", "party") and not rgb:
-                continue
-            saved = entry.options.get(key, {})
-            fields = {
-                vol.Required(k, default=saved.get(k, value)): controls[k]
-                for k, value in defaults.items()
-                if k in controls
-            }
-            sections[vol.Required(key, default=dict)] = section(
-                vol.Schema(fields), {"collapsed": key != "candle"}
+        defaults = DEFAULTS[key]
+        fields = {}
+        advanced = {}
+
+        def add(name, control, *, extra=False):
+            value = saved.get(name, defaults[name])
+            target = advanced if extra else fields
+            target[vol.Required(name, default=value)] = control
+
+        def kelvin():
+            return selector.ColorTempSelector(
+                selector.ColorTempSelectorConfig(
+                    unit=selector.ColorTempSelectorUnit.KELVIN, min=1000, max=10000
+                )
             )
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(sections))
+
+        if key == "dawn":
+            add("minutes", slider(1, 90, 1, "min"))
+        if key == "rainbow":
+            add("seconds", slider(15, 600, 5, "s"))
+        add("brightness", slider(1, 100, 1, "%"))
+        if key in ("candle", "fire"):
+            add("depth", slider(0, 90, 1, "%"))
+            if rgb:
+                add("color", selector.ColorRGBSelector())
+            if temperature and rgb:
+                white = not saved.get("use_rgb", defaults["use_rgb"])
+                advanced[vol.Required("white_only", default=white)] = (
+                    selector.BooleanSelector()
+                )
+            if temperature:
+                add("kelvin", kelvin(), extra=rgb)
+        if key == "dawn" and (temperature or rgb):
+            add("start_kelvin", kelvin())
+            add("end_kelvin", kelvin())
+        if "saturation" in defaults:
+            add("saturation", slider(1, 100, 1, "%"))
+        if "interval" in defaults:
+            add("interval", slider(200, 2000, 100, "ms"), extra=key == "rainbow")
+        if "smooth" in defaults and (
+            attrs.get("supported_features", 0) & LightEntityFeature.TRANSITION
+        ):
+            add("smooth", slider(0, 150, 5, "%"), extra=True)
+        if advanced:
+            fields[vol.Required("advanced", default=dict)] = section(
+                vol.Schema(advanced), {"collapsed": saved.get("use_rgb", True)}
+            )
+        return self.async_show_form(
+            step_id=key,
+            data_schema=vol.Schema(fields),
+            description_placeholders={"lamp": entry.title},
+        )

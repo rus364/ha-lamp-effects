@@ -21,76 +21,131 @@
   "options": {
     "step": {
       "init": {
-        "title": "Lamp effects",
-        "description": "Settings apply to this light only when saved.",
+        "title": "Light effects",
+        "description": "**{lamp}**\n\nChoose an effect to tune. Saving updates a running effect immediately.",
+        "menu_options": {
+          "candle": "Candle",
+          "fire": "Fireplace",
+          "dawn": "Sunrise",
+          "rainbow": "Colour loop",
+          "party": "Party"
+        }
+      },
+      "candle": {
+        "title": "Candle",
+        "description": "**{lamp}** · Small, quick changes around a steady glow.",
+        "data": {
+          "brightness": "Brightness",
+          "depth": "Flicker depth",
+          "color": "Flame colour",
+          "kelvin": "White temperature",
+          "interval": "Time between changes"
+        },
+        "data_description": {
+          "depth": "At 0% the light stays steady. Higher values give deeper dips.",
+          "interval": "200 ms sends up to five commands per second. Increase if the lamp lags."
+        },
         "sections": {
-          "candle": {
-            "name": "Candle",
+          "advanced": {
+            "name": "Fine tuning",
             "data": {
-              "brightness": "Brightness",
-              "color": "Flame colour",
+              "white_only": "Use white light",
               "kelvin": "White temperature",
-              "use_rgb": "Use colour instead of white",
-              "depth": "Flicker depth",
-              "interval": "Update interval",
               "smooth": "Transition smoothing"
             },
             "data_description": {
-              "interval": "Lower values are faster. Increase if the light lags.",
-              "smooth": "100% fills the interval. Higher values smooth the movement."
+              "white_only": "Use the white channel instead of the selected flame colour.",
+              "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
-          },
-          "fire": {
-            "name": "Fireplace",
+          }
+        }
+      },
+      "fire": {
+        "title": "Fireplace",
+        "description": "**{lamp}** · Slower changes with occasional deep dips.",
+        "data": {
+          "brightness": "Brightness",
+          "depth": "Flicker depth",
+          "color": "Flame colour",
+          "kelvin": "White temperature",
+          "interval": "Time between changes"
+        },
+        "data_description": {
+          "depth": "At 0% the light stays steady. Higher values give deeper dips.",
+          "interval": "200 ms sends up to five commands per second. Increase if the lamp lags."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Fine tuning",
             "data": {
-              "brightness": "Brightness",
-              "color": "Flame colour",
+              "white_only": "Use white light",
               "kelvin": "White temperature",
-              "use_rgb": "Use colour instead of white",
-              "depth": "Flicker depth",
-              "interval": "Update interval",
               "smooth": "Transition smoothing"
             },
             "data_description": {
-              "interval": "Lower values are faster. Increase if the light lags.",
-              "smooth": "100% fills the interval. Higher values smooth the movement."
+              "white_only": "Use the white channel instead of the selected flame colour.",
+              "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
-          },
-          "dawn": {
-            "name": "Sunrise",
+          }
+        }
+      },
+      "dawn": {
+        "title": "Sunrise",
+        "description": "**{lamp}** · Gradually brighten the light, then leave it on.",
+        "data": {
+          "minutes": "Duration",
+          "brightness": "Final brightness",
+          "start_kelvin": "Starting white",
+          "end_kelvin": "Final white"
+        }
+      },
+      "rainbow": {
+        "title": "Colour loop",
+        "description": "**{lamp}** · Move smoothly around the colour wheel.",
+        "data": {
+          "seconds": "Time for one cycle",
+          "brightness": "Brightness",
+          "saturation": "Saturation"
+        },
+        "data_description": {
+          "seconds": "300 seconds is a five-minute cycle.",
+          "saturation": "Lower values give pastel colours.",
+          "interval": "Smaller steps give smoother colours. Cycle time stays the same."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Fine tuning",
             "data": {
-              "brightness": "Brightness",
-              "minutes": "Sunrise duration",
-              "start_kelvin": "Starting temperature",
-              "end_kelvin": "Final temperature"
-            }
-          },
-          "rainbow": {
-            "name": "Colour loop",
-            "data": {
-              "brightness": "Brightness",
-              "seconds": "Cycle duration",
-              "saturation": "Saturation",
-              "interval": "Update interval",
+              "interval": "Time between changes",
               "smooth": "Transition smoothing"
             },
             "data_description": {
-              "seconds": "A longer cycle changes colours more slowly.",
-              "interval": "Shorten this if the light changes in steps. Fast cycles limit the interval automatically.",
-              "smooth": "At 110% the next transition begins just before the previous one ends."
+              "interval": "Smaller steps give smoother colours. Cycle time stays the same.",
+              "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
-          },
-          "party": {
-            "name": "Party",
+          }
+        }
+      },
+      "party": {
+        "title": "Party",
+        "description": "**{lamp}** · Jump between contrasting colours.",
+        "data": {
+          "brightness": "Brightness",
+          "saturation": "Saturation",
+          "interval": "Time between changes"
+        },
+        "data_description": {
+          "saturation": "Lower values give pastel colours.",
+          "interval": "Time between colour changes."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Fine tuning",
             "data": {
-              "brightness": "Brightness",
-              "saturation": "Saturation",
-              "interval": "Update interval",
               "smooth": "Transition smoothing"
             },
             "data_description": {
-              "interval": "Time between new colours.",
-              "smooth": "100% fills the interval. Higher values smooth the movement."
+              "smooth": "0% changes instantly. At 100% each transition lasts until the next step."
             }
           }
         }

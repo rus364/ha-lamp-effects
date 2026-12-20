@@ -60,13 +60,38 @@ Use the actual selector ID and option shown in your instance. Russian-language s
 
 ## Tune each light
 
-Use **Configure** on the light's Lamp Effects entry. A 100% transition fills one update interval. Smoothing is available on lights that advertise transitions. If the light falls behind, increase the interval. Candle's 200 ms setting can send about five commands per second per light. Use longer intervals with several bulbs, slow bridges or rate-limited devices.
+Choose **Configure** on the light’s Lamp Effects entry, then pick one effect. Each effect has its own screen. Saving changes only that effect. Open **Fine tuning** for smoothing, the colour loop step interval or the white channel on dual-mode lights.
+
+A 100% transition fills one update interval. Smoothing is available on lights that advertise transitions. If the light falls behind, increase the interval. Candle's 200 ms setting can send about five commands per second per light. Use longer intervals with several bulbs, slow bridges or rate-limited devices.
 
 For Colour loop, adjust the cycle duration to change speed. The update interval controls the size of each step. At the default 110% smoothing, a one-second interval requests a 1.1-second transition so consecutive transitions overlap slightly. Try a shorter interval on lights that change colour in visible steps.
 
 An off report or a manual Home Assistant light command stops the effect. Effects stay stopped after restart. When Adaptive Lighting manages the light, Lamp Effects requests manual control before starting and releases its own override on Normal. An existing manual setting is preserved.
 
-The integration runs locally and uses Home Assistant light services. No external account, token or cloud service is needed by Lamp Effects. The light's own integration still determines how commands reach the device.
+## Reducing history writes
+
+The first frame uses Home Assistant’s light service. On a compatible Zigbee2MQTT JSON light, subsequent frames use the command topic from MQTT discovery. This avoids a service call and repeated manual-control events for every change. Other lights and unsupported conversions use the light service as usual. Identical consecutive targets are skipped.
+
+Home Assistant still receives the actual brightness and colour. If you run effects for long periods, Recorder can store many changes for the light, its groups and signal strength. To keep a simple on/off timeline, you can add a template binary sensor and exclude the original light from Recorder. Merge these keys into existing sections, replace the example ID and check your dashboards first.
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Example lamp power
+        unique_id: example_lamp_power
+        device_class: light
+        availability: "{{ has_value('light.example') }}"
+        state: "{{ is_state('light.example', 'on') }}"
+
+recorder:
+  exclude:
+    entities:
+      - light.example
+```
+
+The original light keeps working. New history for it will appear under the power sensor, with the selected effect recorded separately by the selector. Review groups and link quality individually. The integration never changes your Recorder settings.
+
+The integration runs locally. No external account, token or cloud service is needed by Lamp Effects. The light's own integration still determines how commands reach the device.
 
 ## Development
 
