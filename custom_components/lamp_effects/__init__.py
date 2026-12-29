@@ -4,7 +4,7 @@ from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
+from homeassistant.config_entries import SOURCE_IGNORE, SOURCE_INTEGRATION_DISCOVERY
 from homeassistant.const import EVENT_STATE_CHANGED, Platform
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
@@ -142,3 +142,16 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass, entry):
+    """Ignore a removed selector until the user adds the light again."""
+    # Removing the source light also removes its selector. In that case there
+    # is no light left to ignore.
+    if er.async_get(hass).async_get(entry.data["source"]) is None:
+        return
+    await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_IGNORE},
+        data={"unique_id": entry.unique_id, "title": entry.title},
+    )

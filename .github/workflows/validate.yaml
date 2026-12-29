@@ -17,6 +17,17 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests
       - run: node --check custom_components/lamp_effects/feature.js
+  discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install homeassistant==2026.12.3
+      - run: python -m unittest tests.ha_discovery
   hacs:
     runs-on: ubuntu-latest
     steps:

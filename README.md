@@ -16,11 +16,11 @@ Give each light its own effect menu in Home Assistant. Pick a steady amber glow 
 <!-- ha-marketplace:exclude-start -->
 ## Install
 
-Use Home Assistant 2026.12 or later. Tested with Core 2026.12.3.
+Use Home Assistant 2026.12 or later. Tested with Core 2026.12.3. Search for **Lamp Effects** in the Home Assistant Marketplace or HACS catalog and download the integration.
 
 [![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rus364&repository=ha-lamp-effects&category=integration)
 
-Alternatively, add `https://github.com/rus364/ha-lamp-effects` as a custom integration repository in Marketplace. For a manual install, copy `custom_components/lamp_effects` into your Home Assistant configuration's `custom_components` folder.
+If you already installed Lamp Effects as a custom repository, keep that installation. Marketplace picks up the catalog listing automatically. For a manual install, copy `custom_components/lamp_effects` into your Home Assistant configuration's `custom_components` folder.
 
 Restart Home Assistant and reload the dashboard.
 <!-- ha-marketplace:exclude-end -->
@@ -33,7 +33,11 @@ Upgrading from 1.4.0 or earlier? Restart Home Assistant and reload the page. You
 2. Open **Lamp Effects** under **Integrations**. Registered lights with adjustable white temperature or colour get their own selectors automatically, including lights added later. Standard light groups, disabled entities and configuration LEDs are skipped. You can add a brightness-only light manually.
 3. Open the original light's device page to find its effect selector. A light without a device still gets a selector. For dashboard access, edit the light's **Tile** card and add the **Effect** feature.
 
-A white-only light gets Candle, Fireplace and Sunrise. Colour loop and Party need a colour-capable light. An offline light cannot start an effect. Disable an unwanted integration entry to keep it out of discovery.
+A white-only light gets Candle, Fireplace and Sunrise. Colour loop and Party need a colour-capable light. An offline light cannot start an effect.
+
+### Remove or restore a selector
+
+Under **Lamp Effects**, disable the light's entry to keep its settings for later. Delete the entry to remove the selector and its settings. From 1.4.2, Home Assistant remembers that light as ignored across restarts and renames. The original light keeps working. To restore its selector, add the light manually through **Lamp Effects**.
 
 ### Tile example
 
@@ -108,5 +112,7 @@ The integration runs locally. No external account, token or cloud service is nee
 ## Development
 
 Run `python3 -m unittest discover -s tests` and `node --check custom_components/lamp_effects/feature.js`. The algorithm tests use a simulated clock and seeded randomness. They send no commands to hardware.
+
+For the discovery tests, install `homeassistant==2026.12.3` in a Python 3.14 environment and run `python -m unittest tests.ha_discovery`. These tests use a temporary Home Assistant profile and simulated lights.
 
 Licensed under the [MIT License](LICENSE).
